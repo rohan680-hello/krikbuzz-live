@@ -1,4 +1,4 @@
-﻿# Krikbuzz Live
+# Krikbuzz Live
 
 A mobile cricket match centre for a continuously simulated India vs Australia T20. Watch every delivery, predict the next over, follow the leaderboard and ask questions about the current innings. Fans can join moderated chat and opt into wicket alerts.
 
@@ -8,7 +8,12 @@ The simulator produces a delivery every 2.5 seconds. Sequence numbers increase a
 
 ## Quick start
 
-Use Python 3.12 from the directory containing server.py. No Node build is required.
+Clone the repository with Git, then use Python 3.12 from the directory containing server.py. No Node build is required.
+
+~~~sh
+git clone https://github.com/rohan680-hello/krikbuzz-live.git
+cd krikbuzz-live
+~~~
 
 ### Windows PowerShell
 
@@ -27,7 +32,7 @@ python -m pip install -r requirements-dev.txt
 python server.py
 ~~~
 
-Open [the match](http://127.0.0.1:8000). Scores and commentary are public. Select **Sign in → Create an account** to predict, chat, ask questions or enable notifications. Open a second browser profile to follow the same match as another fan. Press Ctrl+C to stop. In the original Windows workspace the existing interpreter is one level above the project at `..\.venv\Scripts\python.exe`.
+Open [the match](http://127.0.0.1:8000). Scores and commentary are public. Select **Sign in → Create an account** to predict, chat, ask questions or enable notifications. Open a second browser profile to follow the same match as another fan. Press Ctrl+C to stop.
 
 ## Gemini demo
 
@@ -132,7 +137,11 @@ docker build -t krikbuzz .
 docker run --rm -p 127.0.0.1:8000:8000 -v krikdata:/data krikbuzz
 ~~~
 
-### Two local containers plus Redis and gateway
+The single container serves [the match](http://127.0.0.1:8000) in local rules mode. For Gemini, inject AI_KEY at runtime using a secret manager or add `--env-file .env` before the image name. Keep secrets out of build arguments and image layers.
+
+### Two application instances plus Redis and Caddy
+
+Use Docker with the Compose v2 plugin. For Gemini, copy .env.example to .env and set AI_KEY and VAPID_SUBJECT privately before starting. Omit the file to run with local rules. Run the probe while the stack is up.
 
 ~~~sh
 docker compose config --quiet
@@ -153,6 +162,17 @@ Compose binds the gateway to loopback only. Caddy routes HTTP to the primary and
 | VAPID_SUBJECT | mailto:admin@example.org | Replace with an operator contact before deployment |
 | REDIS_URL, REDIS_CHANNEL | unset, krikbuzz:demo | Shared private Redis service and isolated channel |
 | WS_REPLICA | 0 | Set to 1 on the secondary process only |
+
+### Verify a hosted deployment
+
+After configuring HTTPS and WebSocket forwarding, replace the example hostname below with your own. The health endpoint should return `{"status":"ok"}`. The probe exits with an error if a delivery is out of order or the measured maximum reaches one second.
+
+~~~sh
+curl --fail https://your-host.example/api/health
+python probe.py https://your-host.example
+~~~
+
+For a reconnect check, open the match, switch the browser offline for at least ten seconds, and restore connectivity. Check that the WebSocket request uses the previous sequence and the feed catches up in order. For diagnostics, use `docker compose logs --tail=100 primary replica gateway`. Back up the match volume before upgrades and avoid removing it during a restart.
 
 ### Before going public
 
