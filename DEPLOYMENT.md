@@ -50,7 +50,7 @@ Do not transfer a laptop database or environment file.
 
 ## 3. Set secrets on the server
 
-Use a Gemini project with billing disabled and check [active limits](https://aistudio.google.com/rate-limit). The following Bash commands create a private environment file for a fresh checkout. They refuse to overwrite an existing file. Never paste keys into chat, source, shell commands, CI logs or screenshots.
+The competition host uses Groq. Use the free plan and check the available quota. For a fresh installation follow the Groq steps below. The following Bash commands create a private environment file for a fresh checkout. They refuse to overwrite an existing file. Never paste keys into chat, source, shell commands, CI logs or screenshots.
 
 ~~~bash
 (
@@ -59,21 +59,22 @@ Use a Gemini project with billing disabled and check [active limits](https://ais
   umask 077
   read -rp 'Public hostname, no https:// or path: ' domain
   read -rp 'Operator email for Web Push: ' contact
-  read -rsp 'Gemini API key: ' key
+  read -rsp 'Groq API key: ' key
   printf '\n'
   test -n "$key" && test -n "$domain" && test -n "$contact" || exit 1
-  printf 'SITE_DOMAIN=%s\nVAPID_SUBJECT=mailto:%s\nAI_KEY=%s\n' "$domain" "$contact" "$key" > .env
+  printf 'SITE_DOMAIN=%s\nVAPID_SUBJECT=mailto:%s\nAI_KEY=use-groq-overlay\n' "$domain" "$contact" > .env
+  printf 'GROQ_API_KEY=%s\n' "$key" > .env.groq
 )
-chmod 600 .env
-git check-ignore .env
+chmod 600 .env .env.groq
+git check-ignore .env .env.groq
 ~~~
 
-Docker Compose injects the key into the primary. Users with administrator or Docker access can inspect the environment. Restrict server access accordingly. Avoid printing rendered Compose configuration. The default local budgets are five attempts per minute and 100 per rolling day. These limits can pause chat moderation during heavy traffic.
+Docker Compose injects the key into the primary. Users with administrator or Docker access can inspect the environment. Restrict server access accordingly. Avoid printing rendered Compose configuration. The non-secret AI_KEY placeholder satisfies Compose interpolation. Always include the Groq override below so the real key and Groq endpoint are selected together. The Groq budgets are eight attempts per minute and 85 per rolling day. These limits can pause chat moderation during heavy traffic.
 
 ## 4. Launch and verify
 
 ~~~bash
-dc() { sudo docker compose -f compose.yaml -f compose.public.yaml "$@"; }
+dc() { sudo docker compose --env-file .env --env-file .env.groq -f compose.yaml -f compose.public.yaml -f compose.groq.yaml "$@"; }
 dc config --quiet
 dc up -d --build --wait --wait-timeout 180
 dc ps
@@ -89,7 +90,7 @@ curl --fail https://your-host.example/api/health
 python verify_live.py https://your-host.example --require-ai
 ~~~
 
-The script creates a random fan, submits one prediction and one visible supportive chat message, and checks every required route. It verifies fan denial on the admin route. Authorized simulation is exercised by the isolated contract suite to avoid advancing the public match. It compares missed balls with HTTP history and measures five new deliveries across 50 simultaneous sockets. Wait for the first Gemini style batch before testing. Check the output for errors, timeouts or a maximum of 1,000 ms or more.
+The script creates a random fan, submits one prediction and one visible supportive chat message, and checks every required route. It verifies fan denial on the admin route. Authorized simulation is exercised by the isolated contract suite to avoid advancing the public match. It compares missed balls with HTTP history and measures five new deliveries across 50 simultaneous sockets. Wait for the first Groq caption batch before testing. Check the output for errors, timeouts or a maximum of 1,000 ms or more.
 
 Open the same HTTPS URL in an incognito window. Confirm there is no provider login or certificate warning, the score advances, WSS connects and the test fan workflow in the README works. Disconnect for ten seconds, reconnect and verify ordered replay. Check a second network. Test push in a normal browser profile because private profiles can restrict notifications.
 

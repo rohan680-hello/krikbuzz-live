@@ -49,7 +49,7 @@ async def run(origin, require_ai):
         require(await request('/api/health') == {'status':'ok'},'Health check failed')
         info = await match()
         if require_ai:
-            require(info['aiEnabled'] and info['aiCommentary'], 'No Gemini commentary choices yet')
+            require(info['aiEnabled'] and info['aiCommentary'], 'No cached AI commentary yet')
         print('Health and demo OK. Cached AI commentary:',info['aiCommentary'])
         login = dict(email='check-'+secrets.token_hex(8)+'@example.org', password=secrets.token_urlsafe(24))
         fan = await request('/api/auth/signup',dict(login,name='Deployment check'))

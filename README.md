@@ -2,6 +2,8 @@
 
 A mobile cricket match centre for a continuously simulated India vs Australia T20. Watch every delivery, predict the next over, follow the leaderboard and ask questions about the current innings. Fans can join moderated chat and opt into wicket alerts.
 
+[Open the live match](https://krikbuzz-live-r68demo.indonesiacentral.cloudapp.azure.com/) | [Public health check](https://krikbuzz-live-r68demo.indonesiacentral.cloudapp.azure.com/api/health)
+
 **Local demo** · [Match centre](http://127.0.0.1:8000) · [Health](http://127.0.0.1:8000/api/health) · [Verification results](TEST_RESULTS.md)
 
 The simulator produces a delivery every 2.5 seconds. Sequence numbers increase across innings and match loops. All scores and players are simulated.
@@ -21,14 +23,14 @@ The simulator produces a delivery every 2.5 seconds. Sequence numbers increase a
 | --- | --- |
 | M1 · Authentication and roles | Signup, login, logout and role checks passed isolated API tests. |
 | M2 · Live score | Persistent sequenced deliveries, legal-ball scoring and looping innings tested locally. |
-| M3 · Real time | Two processes and Redis passed 50-client delivery and reconnect tests. Public measurements pending. |
+| M3 · Real time | Two processes and Redis passed 50-client delivery and reconnect tests. All 250 public deliveries arrived in order across 50 clients. See [timing and clock correction](TEST_RESULTS.md). |
 | M4 · Predictions | Next-over locking, duplicate prevention and leaderboard scoring tested. |
-| M5 · Fan chat | Local rate limit, real Gemini allow/block checks and HTTP 422 verified. Quota exhaustion can return 503. |
-| M6 · AI | Gemini chooses reusable commentary styles and grounded intents. No fresh model call per ball. |
+| M5 · Fan chat | Local rate limit, public Groq moderation verified with HTTP 200 and 422. Quota exhaustion can return 503. |
+| M6 · AI | Groq generates reusable captions and classifies questions. Stored snapshots supply the answers. |
 | M7 · Mobile | Responsive layout, offline reload and automated accessibility checks passed on tested views. |
 | G1 and G2 | Same-host Redis fan-out and three-highlight recaps verified locally. |
 | Bonuses | Firefox received a background push event. Offline score tested. Voice requires browser support. |
-| Public service | Awaiting hosted HTTPS verification and monitoring through 31 January 2027. |
+| Public service | Azure HTTPS and WSS verified on 27 December 2026. Availability through 31 January 2027 depends on VM health and remaining credits. |
 
 ## Quick start
 
@@ -58,7 +60,13 @@ python server.py
 
 Open [the match](http://127.0.0.1:8000). Scores and commentary are public. Select **Sign in → Create an account** to predict, chat, ask questions or enable notifications. Open a second browser profile to follow the same match as another fan. Press Ctrl+C to stop.
 
-## Gemini demo
+## AI usage log
+
+The Azure primary uses Groq with `openai/gpt-oss-20b`. It requests nine outcome-specific captions in one batch every six hours. Each delivery uses its batter and result to fill a validated caption without waiting for a network call. Look for `commentarySource` equal to `groq-generated`. The model also moderates chat, classifies questions and ranks three of five computed highlights. Check the `ai` flag on answers and summaries to distinguish model assistance from local results.
+
+The app caps requests at 8 per minute and 85 per rolling day, including up to 30 recap attempts. When the budget runs out, scores continue, local wording and facts remain available, and unverified chat receives 503. Chat and questions can be sent to the provider. ChatGPT/Codex assisted with implementation, testing, deployment and documentation. See the [detailed usage log](AI_USAGE.md).
+
+## Local Gemini option
 
 Double-click **Start-AI.cmd** on Windows or run `python start_ai.py` from an activated environment. Copy a fresh key from [Google AI Studio](https://aistudio.google.com/apikey) into the hidden terminal prompt. Keep the terminal open. Visit [the AI match](http://127.0.0.1:8001) and [the verification endpoint](http://127.0.0.1:8001/api/ai/checks). This launcher uses a separate database, accounts and origin. It keeps the key in the process environment and persists only sanitized verification results.
 
@@ -82,7 +90,7 @@ flowchart LR
     Primary -->|publish| Bus[(Redis Pub/Sub)]
     Bus -->|notify| Replica
     Replica -->|ordered replay| DB
-    Primary -->|background calls and intents| Gemini[Gemini]
+    Primary -->|background calls and intents| LLM[Groq or Gemini]
     Primary -->|encrypted wicket event| Push[Browser push service]
     Push --> Fan
 ~~~
