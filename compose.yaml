@@ -1,0 +1,56 @@
+x-server: &server
+  build: .
+  restart: unless-stopped
+  volumes:
+    - match:/data
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  environment: &shared
+    REDIS_URL: redis://redis:6379/0
+    REDIS_CHANNEL: krikbuzz:demo
+
+services:
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+  primary:
+    <<: *server
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      <<: *shared
+      AI_KEY: ${AI_KEY:-}
+      AI_RPM: ${AI_RPM:-5}
+      AI_RPD: ${AI_RPD:-100}
+      AI_SUMMARIES: ${AI_SUMMARIES:-30}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.org}
+  replica:
+    <<: *server
+    depends_on:
+      primary:
+        condition: service_healthy
+    environment:
+      <<: *shared
+      WS_REPLICA: "1"
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      replica:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+volumes:
+  match:

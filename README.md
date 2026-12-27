@@ -1,0 +1,162 @@
+﻿# Krikbuzz Live
+
+A mobile cricket match centre for a continuously simulated India vs Australia T20. Watch every delivery, predict the next over, follow the leaderboard and ask questions about the current innings. Fans can join moderated chat and opt into wicket alerts.
+
+**Local demo** · [Match centre](http://127.0.0.1:8000) · [Health](http://127.0.0.1:8000/api/health) · [Verification results](TEST_RESULTS.md)
+
+The simulator produces a delivery every 2.5 seconds. Sequence numbers increase across innings and match loops. All scores and players are simulated.
+
+## Quick start
+
+Use Python 3.12 from the directory containing server.py. No Node build is required.
+
+### Windows PowerShell
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe server.py
+~~~
+
+### macOS or Linux
+
+~~~sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python server.py
+~~~
+
+Open [the match](http://127.0.0.1:8000). Scores and commentary are public. Select **Sign in → Create an account** to predict, chat, ask questions or enable notifications. Open a second browser profile to follow the same match as another fan. Press Ctrl+C to stop. In the original Windows workspace the existing interpreter is one level above the project at `..\.venv\Scripts\python.exe`.
+
+## Gemini demo
+
+Double-click **Start-AI.cmd** on Windows or run `python start_ai.py` from an activated environment. Copy a fresh key from [Google AI Studio](https://aistudio.google.com/apikey) into the hidden terminal prompt. Keep the terminal open. Visit [the AI match](http://127.0.0.1:8001) and [the verification endpoint](http://127.0.0.1:8001/api/ai/checks). This launcher uses a separate database, accounts and origin. It keeps the key in the process environment and persists only sanitized verification results.
+
+The launcher pins `gemini-3.1-flash-lite` and `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`. Five checks use synthetic data in an isolated match to validate nine commentary choices, rejection of abuse, acceptance of positive chat, a known top scorer and three distinct highlights. Startup can consume the entire first minute's request budget.
+
+- **Commentary** — A single background call chooses styles for nine possible outcomes. The server applies those choices to each ball's actual batter and result. Styles refresh every six hours. If no choice is available, a factual local line goes out immediately. The simulator never waits for the provider.
+- **Ask the match** — The model selects a supported intent. Server code formats the answer from the latest persisted innings snapshot. Unknown intents and unsupported questions receive a refusal. Try “Who is the top scorer?”, “Run rate” and “Last ball”. Misclassification can still select an irrelevant fact.
+- **Chat** — Local filtering blocks obvious abuse. With AI enabled only SAFE is accepted, BLOCK returns 422, and unavailable moderation returns 503 without publishing. Without a key the app uses a basic word filter. Chat text and questions are sent to the provider when configured.
+- **Recap** — Three facts are saved at innings end. Gemini can asynchronously select three distinct highlights from five computed facts. Malformed responses leave the local recap intact.
+
+Check [project rate limits](https://aistudio.google.com/rate-limit). The local rolling budgets count attempts, persist across restarts and do not guarantee free use. A 429 pauses requests for at least five minutes and honors longer numeric Retry-After values. Other applications sharing the Google project can consume quota.
+
+## Architecture
+
+~~~mermaid
+flowchart LR
+    Fan[Web client and service worker] -->|HTTP and WebSocket| Gateway[Caddy]
+    Gateway -->|HTTP and WebSocket| Primary[aiohttp primary]
+    Gateway -->|WebSocket| Replica[aiohttp replica]
+    Primary -->|commit| DB[(SQLite WAL)]
+    Primary -->|publish| Bus[(Redis Pub/Sub)]
+    Bus -->|notify| Replica
+    Replica -->|ordered replay| DB
+    Primary -->|background calls and intents| Gemini[Gemini]
+    Primary -->|encrypted wicket event| Push[Browser push service]
+    Push --> Fan
+~~~
+
+Single-process mode runs without Caddy or Redis. In two-process mode exactly one primary owns the simulator and accepts writes. The replica follows the Redis channel and checks SQLite for committed deliveries every 400 ms while subscribed. Redis also carries chat, leaderboard, commentary and recap updates. Both processes must use the same local SQLite file and channel.
+
+### Reconnect and ordering
+
+1. The browser saves the last 16 deliveries and reconnects with its last sequence.
+2. The hub captures a committed high-water mark and registers a bounded queue in one event-loop turn.
+3. One writer sends missed rows in ascending batches of 128 through that mark, then drains live events. The replica skips notifications already covered by replay.
+4. A gap makes the client reconnect. A slow consumer may be disconnected and replay from storage. Chat and leaderboard refresh via HTTP.
+
+### Cricket and predictions
+
+Wides and no-balls add one run without advancing the legal count. Six legal balls complete an over. A wicket is a legal dismissal. The chase ends at the target, 10 wickets or 120 legal balls. The simulation omits byes, free hits, run-outs and rain adjustments.
+
+Use the two integers in `latest.next` to identify the open prediction. The first delivery, including an extra, locks an over. One pick per user, innings and over is enforced in SQLite. Exact predictions earn 10 points, an adjacent bucket earns 3 and other picks earn 0. A partial final over is settled at innings end. The top 100 scores accumulate across repeated matches.
+
+## HTTP and WebSocket API
+
+Send JSON request bodies. Authenticated requests use `Authorization: Bearer <token>`. Tokens expire after seven days. Passwords are salted with scrypt. All signups receive the fan role. Match actions below use the literal prefix `/api/matches/demo`.
+
+| Method and path | Access | Input or result |
+| --- | --- | --- |
+| GET /api/health | Public | {"status":"ok"} |
+| POST /api/auth/signup | Public | email, name, password of at least 8 characters → token and user |
+| POST /api/auth/login | Public | email, password → token and user |
+| GET /api/matches | Public | matches with latest ball, summary and AI status |
+| GET /api/matches/demo/balls?since=42 | Public | balls with seq greater than 42, oldest first |
+| GET /api/matches/demo/leaderboard | Public | leaderboard sorted by points |
+| POST /api/matches/demo/predictions | Fan | {"innings":1,"over":2,"bucket":"6-10"} |
+| GET /api/matches/demo/chat | Public | Last 50 messages |
+| POST /api/matches/demo/chat | Fan | {"text":"Great shot!"} · 5 accepted messages per 10 seconds |
+| POST /api/matches/demo/ask | Fan | {"question":"Who is the top scorer?"} → answer |
+| GET /api/matches/demo/push | Public | VAPID publicKey |
+| POST /api/matches/demo/push | Fan | Browser subscription object under subscription, optional remove flag |
+| POST /api/matches/demo/logout | Fan | Revoke current bearer token |
+| POST /api/matches/demo/simulate | Admin | Advance one delivery |
+| GET /api/ai/checks | AI launcher only | Sanitized startup checks and provider status |
+
+Prediction buckets are `0-5`, `6-10` and `11+`. Common errors include 400 for invalid input, 401 for missing authentication, 403 for insufficient role, 409 for duplicate or locked predictions, 422 for blocked chat, 429 for rate limits and 503 for unavailable moderation or writes sent to a replica.
+
+Connect to `/ws?matchId=demo&since=42` with ws or wss. Only ball events advance the cursor. Other types are chat, board, comment and summary. Example excerpt from a delivery after a first-ball boundary:
+
+~~~json
+{"type":"ball","seq":1,"innings":1,"team":"India","batter":"Arjun","outcome":"4","runs":4,"wickets":0,"overs":"0.1","legal":1,"rate":24,"next":[1,2]}
+~~~
+
+There is no default admin. Register an account you control, independently verify ownership and update its role through a trusted SQLite administration session. Never expose a promotion endpoint.
+
+## Mobile, offline and notifications
+
+The responsive page includes keyboard navigation, a skip link, screen-reader labels, live score announcements and quick links to match sections. The service worker caches the app shell. After an online visit the last saved score and recap remain readable offline. Voice questions depend on browser speech recognition and permission.
+
+Sign in on HTTPS or localhost and select **Enable wicket alerts**. Grant permission and press the button again if prompted. The browser sends its subscription to the authenticated API. The server encrypts wicket notifications and removes expired endpoints. Disable alerts before leaving a shared device. If the browser cannot register, the app can display tab-only alerts while open. Delivery depends on OS settings, browser support and push network access.
+
+## Tests
+
+Activate the virtual environment and install requirements-dev.txt. A standalone Redis service is required for the real two-process test. Set TEST_REDIS_URL to a disposable Redis instance. The suite uses temporary databases, isolated channels, fake AI responses and a separate real Redis test. No provider key is needed.
+
+~~~sh
+export TEST_REDIS_URL=redis://127.0.0.1:6379/0
+python -m unittest -v
+python probe.py http://127.0.0.1:8000
+~~~
+
+On PowerShell use `$env:TEST_REDIS_URL = 'redis://127.0.0.1:6379/0'`. Without it the real cluster test skips. Start the app before running probe.py. The probe measures 50 clients across five deliveries each. Use synchronized clocks for a remote host. The GitHub Actions workflow runs tests and a local Compose smoke test without deploying or publishing an image.
+
+## Deployment
+
+### Single container
+
+~~~sh
+docker build -t krikbuzz .
+docker run --rm -p 127.0.0.1:8000:8000 -v krikdata:/data krikbuzz
+~~~
+
+### Two local containers plus Redis and gateway
+
+~~~sh
+docker compose config --quiet
+docker compose up -d --build --wait
+python probe.py http://127.0.0.1:8080
+docker compose down
+~~~
+
+Compose binds the gateway to loopback only. Caddy routes HTTP to the primary and balances WebSocket upgrades across both instances. The named match volume persists data. Redis carries transient messages only. The Docker image runs as UID 10001. Mount a writable local volume at /data. Never run multiple independent simulator processes on the same database.
+
+| Environment | Default | Meaning |
+| --- | --- | --- |
+| HOST, PORT | 127.0.0.1, 8000 | Docker binds internally to 0.0.0.0 |
+| DB | cricket.db | Docker uses /data/cricket.db |
+| AI_KEY | unset | Inject on the primary using a host secret manager |
+| AI_MODEL, AI_URL | Gemini defaults above | Only use trusted compatible endpoints |
+| AI_RPM, AI_RPD, AI_SUMMARIES | 5, 100, 30 | Attempts per minute, rolling day and daily summary subset |
+| VAPID_SUBJECT | mailto:admin@example.org | Replace with an operator contact before deployment |
+| REDIS_URL, REDIS_CHANNEL | unset, krikbuzz:demo | Shared private Redis service and isolated channel |
+| WS_REPLICA | 0 | Set to 1 on the secondary process only |
+
+### Before going public
+
+- Choose an always-on host with a persistent local disk, TLS termination and WebSocket upgrades. Route HTTPS and WSS to the loopback gateway. Keep Redis private. Configure health checks at /api/health.
+- Store secrets in the deployment environment. Compose can interpolate an ignored local .env file. Python does not load that file directly. Never commit keys, database backups, WAL files, push endpoints, VAPID private keys or tokens. Rotate any previously shared keys.
+- Set up backups, log retention, disk monitoring, moderation alerts and rate limits for authentication and AI endpoints. Verify the deployed URL with probe.py and a real reconnect. Check push registration again on the final HTTPS origin.
+- At 100,000 fans, measure socket memory, descriptors, event-loop fan-out, outbound bandwidth and replay load. HTTP history currently materializes all requested rows. For multi-host scaling, move durable state to a shared transactional database, elect one simulator and use a durable outbox with replayable events. The current same-host topology has no automatic primary failover.

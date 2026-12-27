@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Krikbuzz Live · Match centre</title>
+<meta name="theme-color" content="#06392f"><link rel="stylesheet" href="/style.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><script defer src="/app.js"></script></head>
+<body><a class="skip" href="#hero">Skip to score</a><header><div><img src="/icon.svg" width="36" alt="">Krikbuzz <i>Live</i><button id="account">Sign in</button></div></header>
+<main><div class="row"><h1>India vs Australia</h1><small id="status" role="status">Connecting…</small></div>
+<p class="meta">T20 &nbsp; / &nbsp; Simulated match &nbsp; / &nbsp; <span id="innings">Demo</span> <button id="alerts" hidden>Wicket alerts</button></p>
+<div id="alertState" role="status"></div>
+<section id="hero" aria-label="Live score" tabindex="-1">
+<svg viewBox="0 0 380 220" aria-hidden="true"><g transform="rotate(-18 190 110)" fill="none" stroke="#ffffff32">
+<ellipse cx="190" cy="117" rx="177" ry="98" stroke-width="18"/><ellipse cx="190" cy="117" rx="161" ry="86" stroke-width="6" stroke-dasharray="2 4"/>
+<ellipse cx="190" cy="117" rx="151" ry="78" fill="#4bb576" stroke="white"/><ellipse cx="190" cy="117" rx="113" ry="54" stroke-width="41" stroke="#22885f"/>
+<ellipse cx="190" cy="117" rx="88" ry="43" stroke="white" stroke-dasharray="4 3"/>
+<path d="M145 107H235V127H145Z" fill="#e2be84"/><path d="M153 104V130 M227 104V130" stroke="white" stroke-width="2"/>
+<g fill="white"><circle cx="153" cy="117" r="4"/><circle cx="227" cy="117" r="4"/><circle cx="117" cy="87" r="3"/><circle cx="246" cy="166" r="3"/><circle cx="288" cy="88" r="3"/><circle cx="85" cy="142" r="3"/></g></g></svg>
+<div id="score" aria-live="polite" aria-atomic="true">Loading score…</div>
+<div id="batters"></div></section>
+<section id="recap" hidden><h2 id="recapTitle"></h2><ul id="highlights"></ul></section>
+<nav aria-label="Match sections"><a href="#predict">Predict</a><a href="#balls">Feed</a><a href="#questions">Ask</a><a href="#fans">Chat</a></nav>
+<div class="grid"><div>
+<section id="balls" tabindex="-1"><h2>Ball by ball <small id="mode"></small></h2><div id="feed" tabindex="0" role="region" aria-label="Latest 16 deliveries">Waiting for the first delivery…</div></section>
+</div><aside>
+<section id="predict" tabindex="-1"><h2>Predict the over</h2><p id="next"></p><div id="choices" role="group" aria-labelledby="next"><button disabled>0-5</button><button disabled>6-10</button><button disabled>11+</button></div><p id="pick" role="status">Exact +10 · Adjacent +3</p>
+<details open><summary>Leaderboard</summary><div id="leaders" role="region" aria-label="Rankings" tabindex="0"></div></details></section>
+<section id="questions" tabindex="-1"><h2>Ask the match <b>✦</b></h2><button id="sample">Who is the top scorer?</button>
+<form id="ask"><input aria-label="Question" required maxlength="300" placeholder="Ask about this innings"><button type="button" id="mic" hidden>Speak</button><button>Ask</button></form><p id="answer" role="status"></p></section>
+<section id="fans" tabindex="-1"><h2>Fan chat</h2><div id="messages" role="log" aria-label="Fan messages" tabindex="0"></div><form id="chat"><input aria-label="Chat message" required maxlength="280" placeholder="Join the conversation"><button>Send</button></form><p id="error" role="alert"></p></section>
+</aside></div></main>
+<dialog aria-labelledby="title"><form id="auth"><button id="close" type="button" aria-label="Close">×</button><h2 id="title">Sign in</h2>
+<input name="name" autocomplete="nickname" hidden placeholder="Name" aria-label="Name" maxlength="40"><input name="email" autocomplete="username" type="email" required placeholder="Email" aria-label="Email">
+<input name="password" autocomplete="current-password" type="password" required minlength="8" placeholder="Password · 8+ characters" aria-label="Password">
+<p id="problem" role="alert"></p><button>Continue</button><button type="button" id="switch">Create an account</button></form></dialog></body></html>

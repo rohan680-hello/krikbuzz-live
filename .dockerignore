@@ -1,0 +1,13 @@
+**
+!requirements.txt
+!server.py
+!provider.py
+!alerts.py
+!public/
+public/**
+!public/index.html
+!public/app.js
+!public/sw.js
+!public/style.css
+!public/icon.svg
+!public/manifest.webmanifest

@@ -1,0 +1,41 @@
+# Local secrets and generated credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.jks
+*.token
+*.secrets
+*credentials*.json
+*service-account*.json
+*service_account*.json
+secrets/
+.aws/
+.ssh/
+# Live data, WAL, backups and exports
+*.db*
+*.sqlite*
+*.rdb
+*.aof
+*.sql
+*.bak
+*.log
+*.zip
+data/
+backups/
+# Local tooling
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+*.egg-info/
+.vscode/
+.idea/
+node_modules/
+.DS_Store
