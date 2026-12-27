@@ -1,19 +1,42 @@
-﻿# Competition deployment guide
+# Competition deployment guide
 
 Target service window through **31 January 2027**, inclusive. Keep the VM and DNS active through at least 1 February in the competition time zone. These instructions run the service on a server independent of the developer laptop. No cloud resources are created by cloning this repository.
 
 ## 1. Choose the host and check costs
 
-For an eligible new account, the [AWS Free Plan](https://aws.amazon.com/free/free-tier-faqs/) can cover a short demonstration. The plan expires after six months or exhaustion of credits, whichever comes first. Verify the Free Plan indicator, balance, end date and regional estimate for the entire period **before launching**. Include VM hours, storage, IPv4, outbound traffic and any backups. Stop if the console requests an upgrade, paid subscription or billable option. No free plan guarantees uninterrupted availability.
+**No-card route for eligible students.** Start at [Azure for Students](https://azure.microsoft.com/en-us/free/students/) and choose the student offer with $100 of credits. Read the [eligibility and spending rules](https://azure.microsoft.com/en-us/pricing/offers/ms-azr-0170p/). You must qualify as a full-time student aged 18 or older. Sign in or create a Microsoft account and verify your academic email. Use the full student offer, not the regular Azure free trial or Pay-As-You-Go. Stop if asked for a card, payment, upgrade or removal of a spending limit.
+
+Check **Subscriptions** and **Cost Management + Billing** in the [Azure portal](https://portal.azure.com/). Verify the subscription type, expiry, unused student credits and free service entitlements. Microsoft lists 750 monthly hours for specified VM sizes for eligible new customers. One continuously running VM uses 744 hours in January. Account for any prior usage, disk, public IPv4, egress and all other resources. Credit exhaustion disables the subscription. Only continue if the whole period is covered with a safety margin. Never enable paid add-ons.
+
+**Alternative.** AWS may request a payment method to verify identity. Stop if that happens. For an eligible new account, the [AWS Free Plan](https://aws.amazon.com/free/free-tier-faqs/) can cover a short demonstration. The plan expires after six months or exhaustion of credits, whichever comes first. Verify the Free Plan indicator, balance, end date and regional estimate for the entire period **before launching**. Include VM hours, storage, IPv4, outbound traffic and any backups. Stop if the console requests an upgrade, paid subscription or billable option. No free plan guarantees uninterrupted availability.
 
 Alternatively, an [Oracle Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) Ubuntu VM may work if capacity is available. Idle VM reclamation is a competition risk. A [Render free web service](https://render.com/docs/free) sleeps and lacks a persistent disk. Avoid it for this SQLite deployment.
 
 ## 2. Provision one Linux VM
 
+### Azure for Students
+
+1. In the portal choose **Virtual machines > Create > Azure virtual machine**. Select the verified student subscription, create a resource group such as krikbuzz-demo, then choose a region offering a free eligible size. Select Ubuntu Server 24.04 LTS x64, not a paid marketplace or Pro image. Try Standard_B2ats_v2 if covered by your account. Skip Spot, automatic shutdown, paid monitoring, backup plans, premium storage and additional services.
+2. Choose an SSH key pair for azureuser. Store the private key locally outside the repository. Accept only a disk and IP configuration covered by the free allowances and student balance. Keep the OS disk persistent. In the network security group restrict SSH to your IP and allow public TCP 80 and 443. Do not expose Redis, the database or backend ports.
+3. Review the regional estimate and remaining credits. Stop if a paid subscription, payment method or out-of-pocket spending is required. If covered, select **Create**. Open the VM's public IP resource, choose **Configuration**, enter a unique [DNS name label](https://learn.microsoft.com/en-us/azure/virtual-network/ip-services/public-ip-addresses), save and copy the exact fully qualified hostname. No separate domain purchase is required.
+4. From your own terminal connect with the actual key path and hostname. Verify the server identity before accepting a new host key.
+
+~~~sh
+ssh -i ~/Downloads/krikbuzz.pem azureuser@YOUR_VM_HOSTNAME
+~~~
+
+Continue to **Install the application** below. The [Azure Linux VM guide](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/quick-create-portal) explains key download and SSH.
+
+### AWS Free Plan alternative
+
 1. In the EC2 console, check the account plan and choose **Launch instance**. Select an eligible Ubuntu 24.04 LTS image and an eligible shape such as t3.small only if the estimate is covered. Use one VM, a persistent encrypted boot volume with adequate headroom (20 GiB suggested) and a public address. Avoid spot instances and automatic shutdown schedules.
 2. Set up key-based SSH. Allow inbound TCP 22 only from your administrator IP. Allow TCP 80 and 443 publicly. Keep 6379, 8000 and 8080 private. Permit outbound DNS, HTTPS and the push services. Review the cost summary before launch.
 3. Point a hostname you control at the public address using a DNS A record. A free subdomain can work. Avoid a stale AAAA record. Confirm the hostname resolves before starting Caddy. If the public IP changes after a stop/start, update DNS. Do not purchase an address, domain or DNS service without checking costs.
-4. Connect to the VM as ubuntu. Install [Docker Engine with the Compose plugin](https://docs.docker.com/engine/install/ubuntu/) and Git. Verify the server clock is synchronized.
+4. Connect to the VM as ubuntu.
+
+### Install the application
+
+Install [Docker Engine with the Compose plugin](https://docs.docker.com/engine/install/ubuntu/) and Git. Verify the server clock is synchronized.
 
 ~~~sh
 sudo systemctl enable --now docker
@@ -23,7 +46,7 @@ cd krikbuzz-live
 test -f compose.public.yaml
 ~~~
 
-If the deployment additions have not been pushed, transfer the reviewed source archive to the VM and extract it instead. Do not transfer a laptop database or environment file.
+Do not transfer a laptop database or environment file.
 
 ## 3. Set secrets on the server
 
