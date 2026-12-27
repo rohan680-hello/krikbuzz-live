@@ -1,0 +1,19 @@
+# Add this overlay only on a server with public DNS, public ports 80/443 and a private .env file.
+services:
+  primary:
+    environment:
+      AI_KEY: ${AI_KEY:?Set AI_KEY privately on the VM}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:?Set a mailto contact for push}
+  gateway:
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set a public DNS hostname without a scheme}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.public:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - gateway_config:/config
+volumes:
+  certificates:
+  gateway_config:

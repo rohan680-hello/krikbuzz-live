@@ -23,6 +23,14 @@ jobs:
         env:
           TEST_REDIS_URL: redis://127.0.0.1:6379/0
       - run: docker compose config --quiet
+      - name: Validate public configuration without deploying
+        env:
+          SITE_DOMAIN: demo.example.org
+          AI_KEY: placeholder
+          VAPID_SUBJECT: mailto:admin@example.org
+        run: |
+          docker compose -f compose.yaml -f compose.public.yaml config --quiet
+          docker run --rm -e SITE_DOMAIN -v "$PWD/Caddyfile.public:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - run: docker compose up -d --build --wait --wait-timeout 120
       - run: curl --fail --retry 5 --retry-connrefused http://127.0.0.1:8080/api/health
       - run: python probe.py http://127.0.0.1:8080

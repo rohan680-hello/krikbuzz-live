@@ -6,6 +6,30 @@ A mobile cricket match centre for a continuously simulated India vs Australia T2
 
 The simulator produces a delivery every 2.5 seconds. Sequence numbers increase across innings and match loops. All scores and players are simulated.
 
+[Architecture and data model](ARCHITECTURE.md) · [AI usage log](AI_USAGE.md) · [HTTPS deployment](DEPLOYMENT.md)
+
+## Test login for evaluators
+
+1. Open the match. Spectators can watch without credentials.
+2. Select **Sign in → Create an account**. Enter a display name, a unique test email address and a new password of at least eight characters. Use a test-only password and avoid personal information in public chat.
+3. Sign out and sign back in with those details. No shared password or public administrator account is provided.
+4. Predict the next over, check the leaderboard after it ends, post a friendly message and ask the question "Who is the top scorer?" Use a second browser to observe live fan-out.
+
+## Feature completion
+
+| Requirement | Evidence and limitations |
+| --- | --- |
+| M1 · Authentication and roles | Signup, login, logout and role checks passed isolated API tests. |
+| M2 · Live score | Persistent sequenced deliveries, legal-ball scoring and looping innings tested locally. |
+| M3 · Real time | Two processes and Redis passed 50-client delivery and reconnect tests. Public measurements pending. |
+| M4 · Predictions | Next-over locking, duplicate prevention and leaderboard scoring tested. |
+| M5 · Fan chat | Local rate limit, real Gemini allow/block checks and HTTP 422 verified. Quota exhaustion can return 503. |
+| M6 · AI | Gemini chooses reusable commentary styles and grounded intents. No fresh model call per ball. |
+| M7 · Mobile | Responsive layout, offline reload and automated accessibility checks passed on tested views. |
+| G1 and G2 | Same-host Redis fan-out and three-highlight recaps verified locally. |
+| Bonuses | Firefox received a background push event. Offline score tested. Voice requires browser support. |
+| Public service | Awaiting hosted HTTPS verification and monitoring through 31 January 2027. |
+
 ## Quick start
 
 Clone the repository with Git, then use Python 3.12 from the directory containing server.py. No Node build is required.
